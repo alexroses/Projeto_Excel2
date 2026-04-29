@@ -1,0 +1,205 @@
+Option Explicit
+
+Private ws As Worksheet
+
+Private Sub UserForm_Initialize()
+    Set ws = ThisWorkbook.Sheets("Users")
+    On Error Resume Next
+    ws.Unprotect Password:="Admin@123"
+    On Error GoTo 0
+    
+    Me.Caption = "Painel Administrativo - Gerenciamento de Usuários"
+    LoadUsersList
+End Sub
+
+Private Sub LoadUsersList()
+    Dim lastRow As Long
+    Dim i As Long
+    
+    lstUsers.Clear
+    
+    On Error Resume Next
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    
+    If lastRow < 2 Then
+        On Error GoTo 0
+        Exit Sub
+    End If
+    
+    For i = 2 To lastRow
+        With lstUsers
+            .AddItem ws.Cells(i, "A").Value
+            .List(.ListCount - 1, 1) = ws.Cells(i, "C").Value
+            .List(.ListCount - 1, 2) = ws.Cells(i, "D").Value
+        End With
+    Next i
+    On Error GoTo 0
+End Sub
+
+Private Sub cmdAdd_Click()
+    Dim lastRow As Long
+    Dim newUser As String
+    Dim newPass As String
+    Dim newRole As String
+    
+    newUser = Trim(txtNewUsername.Value)
+    newPass = txtNewPassword.Value
+    newRole = cmbRole.Value
+    
+    If newUser = "" Or newPass = "" Or newRole = "" Then
+        MsgBox "Preencha todos os campos!", vbExclamation, "Campos Obrigatórios"
+        Exit Sub
+    End If
+    
+    If UserExists(newUser) Then
+        MsgBox "Usuário já existe!", vbCritical, "Erro"
+        Exit Sub
+    End If
+    
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row + 1
+    
+    ws.Cells(lastRow, "A").Value = newUser
+    ws.Cells(lastRow, "B").Value = newPass
+    ws.Cells(lastRow, "C").Value = newRole
+    ws.Cells(lastRow, "D").Value = "Ativo"
+    
+    MsgBox "Usuário adicionado com sucesso!", vbInformation, "Sucesso"
+    
+    txtNewUsername.Value = ""
+    txtNewPassword.Value = ""
+    cmbRole.Value = ""
+    
+    LoadUsersList
+End Sub
+
+Private Sub cmdEdit_Click()
+    Dim selIndex As Long
+    Dim i As Long
+    Dim username As String
+    
+    If lstUsers.ListIndex = -1 Then
+        MsgBox "Selecione um usuário!", vbExclamation, "Seleção Obrigatória"
+        Exit Sub
+    End If
+    
+    selIndex = lstUsers.ListIndex
+    username = lstUsers.List(selIndex, 0)
+    
+    For i = 2 To ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+        If ws.Cells(i, "A").Value = username Then
+            If txtEditPassword.Value <> "" Then
+                ws.Cells(i, "B").Value = txtEditPassword.Value
+            End If
+            
+            If cmbEditRole.Value <> "" Then
+                ws.Cells(i, "C").Value = cmbEditRole.Value
+            End If
+            
+            If optActive.Value Then
+                ws.Cells(i, "D").Value = "Ativo"
+            ElseIf optInactive.Value Then
+                ws.Cells(i, "D").Value = "Inativo"
+            End If
+            
+            MsgBox "Usuário atualizado com sucesso!", vbInformation, "Sucesso"
+            LoadUsersList
+            Exit For
+        End If
+    Next i
+End Sub
+
+Private Sub cmdDelete_Click()
+    Dim selIndex As Long
+    Dim username As String
+    Dim i As Long
+    Dim response As VbMsgBoxResult
+    
+    If lstUsers.ListIndex = -1 Then
+        MsgBox "Selecione um usuário!", vbExclamation, "Seleção Obrigatória"
+        Exit Sub
+    End If
+    
+    selIndex = lstUsers.ListIndex
+    username = lstUsers.List(selIndex, 0)
+    
+    If username = "admin" Then
+        MsgBox "Não é possível excluir o administrador principal!", vbCritical, "Erro"
+        Exit Sub
+    End If
+    
+    response = MsgBox("Deseja realmente excluir o usuário '" & username & "'?", vbQuestion + vbYesNo, "Confirmar Exclusão")
+    
+    If response = vbYes Then
+        For i = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row To 2 Step -1
+            If ws.Cells(i, "A").Value = username Then
+                ws.Rows(i).Delete
+                MsgBox "Usuário excluído com sucesso!", vbInformation, "Sucesso"
+                LoadUsersList
+                ClearEditFields
+                Exit For
+            End If
+        Next i
+    End If
+End Sub
+
+Private Sub cmdClose_Click()
+    Me.Hide
+End Sub
+
+Private Sub lstUsers_Click()
+    Dim selIndex As Long
+    Dim username As String
+    Dim i As Long
+    
+    If lstUsers.ListIndex = -1 Then Exit Sub
+    
+    selIndex = lstUsers.ListIndex
+    username = lstUsers.List(selIndex, 0)
+    
+    txtEditUsername.Value = username
+    txtEditPassword.Value = ""
+    
+    For i = 2 To ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+        If ws.Cells(i, "A").Value = username Then
+            cmbEditRole.Value = ws.Cells(i, "C").Value
+            
+            If ws.Cells(i, "D").Value = "Ativo" Then
+                optActive.Value = True
+            Else
+                optInactive.Value = True
+            End If
+            
+            Exit For
+        End If
+    Next i
+End Sub
+
+Private Function UserExists(username As String) As Boolean
+    Dim i As Long
+    Dim lastRow As Long
+    
+    lastRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row
+    
+    For i = 2 To lastRow
+        If LCase(ws.Cells(i, "A").Value) = LCase(username) Then
+            UserExists = True
+            Exit Function
+        End If
+    Next i
+    
+    UserExists = False
+End Function
+
+Private Sub ClearEditFields()
+    txtEditUsername.Value = ""
+    txtEditPassword.Value = ""
+    cmbEditRole.Value = ""
+    optActive.Value = False
+    optInactive.Value = False
+End Sub
+
+Private Sub UserForm_Terminate()
+    On Error Resume Next
+    ws.Protect Password:="Admin@123", UserInterfaceOnly:=True
+    On Error GoTo 0
+End Sub
