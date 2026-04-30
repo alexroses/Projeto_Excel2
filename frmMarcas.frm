@@ -47,8 +47,15 @@ End Sub
 
 Private Sub UserForm_Initialize()
 On Error Resume Next: Set ws = ThisWorkbook.Sheets("tblMarcas")
-If ws Is Nothing Then MsgBox "Erro: Tabela n„o existe": Exit Sub
+If ws Is Nothing Then MsgBox "Erro: Tabela n√£o existe": Exit Sub
 ws.Unprotect "Admin@123"
 Call LoadMarcas
+End Sub
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Me.Hide
+        frmSubCadastros.Show
+    End If
 End Sub
 

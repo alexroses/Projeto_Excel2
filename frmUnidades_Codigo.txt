@@ -1,0 +1,7 @@
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Me.Hide
+        frmSubCadastros.Show
+    End If
+End Sub
